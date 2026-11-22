@@ -20,7 +20,9 @@ books (2.1 GB, UTF-8) from [PG-19](https://github.com/google-deepmind/pg19), a D
 of Project Gutenberg books published before 1919. A file is named by its book id, for example
 `11.txt` is "Alice's Adventures in Wonderland". Titles of all books are in `metadata.csv` of PG-19.
 
-The server indexes all `*.txt` files in `data/`, so you can also put your own English `.txt` files there.
+Format: one plain text file `*.txt` per document, UTF-8, English. The file name is the `doc_id` in search results.
+`docker compose` mounts `./data` into the server container as `/data` (read only, variable `DATA_DIR`).
+The server indexes all `*.txt` files there, so you can also put your own English `.txt` files in `data/`.
 
 Numbers about the dataset (words per book, index size):
 
@@ -66,20 +68,122 @@ Web UI: open `http://localhost:8080/` in a browser.
 
 ## 4. API
 
-| Method | Path | Body | Answer |
-|---|---|---|---|
-| GET | `/api/health` | - | `{"status":"ok","ollama":true}` |
-| POST | `/api/index` | `{"threads":8}` | `{"status":"ok","documents_indexed":5378,"time_ms":14577}` |
-| POST | `/api/search` | `{"query":"dracula","mode":"keyword"}` | `{"results":[{"doc_id":"10150.txt","score":1.0,"snippet":"..."}],"time_ms":1174}` |
-| GET | `/api/stats` | - | `{"documents":5378,"index_build_time_ms":14577,"threads_used":8}` |
+All requests and answers are JSON. Types: `string`, `int`, `number` (double), `bool`.
 
-Example:
+### GET /api/health
 
-```bash
-curl -X POST localhost:8080/api/search -H 'Content-Type: application/json' -d '{"query":"dracula","mode":"keyword"}'
+Answer `200`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | string | always `"ok"` |
+| `ollama` | bool | `true` if Ollama answers |
+
+```json
+{"status": "ok", "ollama": true}
 ```
 
-WebSocket `ws://localhost:8080/ws/search`: send `{"query":"dracula"}`, the server sends one message per stage (`query_expansion`, `keyword_search`, `done`).
+### POST /api/index
+
+Builds a new index from `data/`. The old index is used for search until the new one is ready.
+
+Request:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `threads` | int | number of threads, from 1 to 64 |
+
+Answer `200`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | string | `"ok"` |
+| `documents_indexed` | int | number of documents in the index |
+| `time_ms` | int | build time in milliseconds |
+
+```json
+{"threads": 8}
+{"status": "ok", "documents_indexed": 5378, "time_ms": 14577}
+```
+
+### POST /api/search
+
+Request:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `query` | string | search text |
+| `mode` | string | only `"keyword"`, can be left out |
+
+Answer `200`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `results` | array | up to 10 results, best first |
+| `results[].doc_id` | string | file name, for example `"10150.txt"` |
+| `results[].score` | number | score divided by the best score, so the first one is `1.0` |
+| `results[].snippet` | string | about 200 characters of text around the first found word |
+| `time_ms` | int | time of the whole request (with Ollama) in milliseconds |
+
+```json
+{"query": "dracula", "mode": "keyword"}
+{"results": [{"doc_id": "10150.txt", "score": 1.0, "snippet": "..."}], "time_ms": 1174}
+```
+
+Before the index is built, or for an empty query, `results` is `[]`.
+
+### GET /api/stats
+
+Answer `200` (all `0` before the first build):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `documents` | int | number of documents in the index |
+| `index_build_time_ms` | int | time of the last build in milliseconds |
+| `threads_used` | int | threads of the last build |
+
+```json
+{"documents": 5378, "index_build_time_ms": 14577, "threads_used": 8}
+```
+
+### Errors
+
+| Code | When |
+|---|---|
+| 400 | `threads` not from 1 to 64, `mode` is not `"keyword"` |
+| 409 | `/api/index` while another build is running |
+| 500 | a file could not be read, the build failed |
+
+```json
+{"status": "error", "error": "number of threads must be from 1 to 64"}
+```
+
+### WebSocket /ws/search
+
+Address: `ws://localhost:8080/ws/search`. The client sends one message per search:
+
+```json
+{"query": "dracula"}
+```
+
+The server answers with one message per stage. Every message has `stage` (string) and, except `done`, `data` (object):
+
+| `stage` | `data` fields | When |
+|---|---|---|
+| `query_expansion` | `original` (string), `expanded_terms` (array of string) | after the answer of Ollama |
+| `keyword_search` | `results` (array, same as in `/api/search`), `time_ms` (int, time of this stage only) | after the search in the index |
+| `error` | `message` (string) | if something failed, comes instead of the remaining stages |
+| `done` | no `data` | always the last message |
+
+```json
+{"stage": "query_expansion", "data": {"original": "dracula", "expanded_terms": ["vampire", "count", "nosferatu", "bloodsucker", "undead"]}}
+{"stage": "keyword_search", "data": {"results": [{"doc_id": "10150.txt", "score": 1.0, "snippet": "..."}], "time_ms": 35}}
+{"stage": "done"}
+```
+
+The same connection can be used for more searches.
+
+### Ranking
 
 Search returns the 10 best documents, ranked by BM25. It is like TF-IDF (Term Frequency – Inverse Document Frequency), but repeats of a word add less and less, and long books do not win just because they are long. All words added by the LLM together count as half of one word from the query.
 If Ollama is not available, the search still works, just without expansion.
