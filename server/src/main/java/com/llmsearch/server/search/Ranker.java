@@ -1,7 +1,6 @@
 package com.llmsearch.server.search;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import com.llmsearch.server.index.Posting;
@@ -26,15 +25,15 @@ public class Ranker {
     }
 
     // scores each document containing the term
-    public Map<Integer, Double> score(List<Posting> postings, double weight) {
+    public Map<Integer, Double> score(Posting[] postings, double weight) {
         HashMap<Integer, Double> scores = new HashMap<>();
 
-        if (postings.isEmpty()) {
+        if (postings.length == 0) {
             return scores;
         }
 
         int totalDocs = docLengths.length;
-        int df = postings.size(); // number of documents with the term
+        int df = postings.length; // number of documents with the term
         double idf = Math.log(1.0 + (totalDocs - df + 0.5) / (df + 0.5));
 
         for (Posting p : postings) {

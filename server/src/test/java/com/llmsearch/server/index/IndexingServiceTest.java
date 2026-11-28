@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
@@ -25,7 +27,7 @@ public class IndexingServiceTest {
     }
 
     private Set<Posting> postings(InvertedIndex index, String term) {
-        return new HashSet<>(index.get(term)); // as a set: the order of postings depends on thread timing
+        return new HashSet<>(Arrays.asList(index.get(term))); // as a set: the order of postings depends on thread timing
     }
 
     @Test
@@ -76,7 +78,7 @@ public class IndexingServiceTest {
         IndexStats stats = service.buildIndex(2);
 
         assertEquals(1, stats.documents());
-        assertEquals(0, service.snapshot().index().get("dog").size());
+        assertEquals(0, service.snapshot().index().get("dog").length);
     }
 
     @Test
@@ -133,8 +135,8 @@ public class IndexingServiceTest {
 
         assertEquals(2, stats.documents());
         assertEquals(2, service.getStats().documents());
-        assertEquals(1, service.snapshot().index().get("dog").size());
-        assertEquals(0, first.get("dog").size()); // the old index is left untouched
+        assertEquals(1, service.snapshot().index().get("dog").length);
+        assertEquals(0, first.get("dog").length); // the old index is left untouched
     }
 
     @Test

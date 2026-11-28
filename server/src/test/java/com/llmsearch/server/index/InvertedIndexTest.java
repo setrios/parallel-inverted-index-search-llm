@@ -2,10 +2,9 @@ package com.llmsearch.server.index;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -21,21 +20,21 @@ public class InvertedIndexTest {
         index.addPosting("apple", 1, 2);
         index.addPosting("apple", 3, 1);
 
-        assertEquals(List.of(new Posting(1, 2), new Posting(3, 1)), index.get("apple"));
+        assertArrayEquals(new Posting[] {new Posting(1, 2), new Posting(3, 1)}, index.get("apple"));
     }
 
     @Test
-    public void unknownTermReturnsEmptyList() {
-        assertTrue(index.get("zzz").isEmpty());
+    public void unknownTermReturnsEmptyArray() {
+        assertEquals(0, index.get("zzz").length);
     }
 
     @Test
-    public void returnedListIsACopy() {
+    public void returnedArrayIsACopy() {
         index.addPosting("cp", 4, 2);
-        List<Posting> list = index.get("cp");
-        list.clear();
+        Posting[] postings = index.get("cp");
+        postings[0] = new Posting(9, 9);
 
-        assertEquals(List.of(new Posting(4, 2)), index.get("cp"));
+        assertArrayEquals(new Posting[] {new Posting(4, 2)}, index.get("cp"));
     }
 
     @Test
@@ -75,8 +74,8 @@ public class InvertedIndexTest {
 
         assertEquals(terms, index.size());
         for (int t = 0; t < terms; t++) {
-            List<Posting> postings = index.get("term" + t);
-            assertEquals(docs, postings.size());
+            Posting[] postings = index.get("term" + t);
+            assertEquals(docs, postings.length);
 
             Set<Integer> docIds = new HashSet<>();
             for (Posting p : postings) {

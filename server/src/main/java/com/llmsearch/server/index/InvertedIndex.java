@@ -1,14 +1,14 @@
 package com.llmsearch.server.index;
 
-import java.util.List;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
+// index of [term: postings]
+// split into segments, each has own lock and own hash table
+// thread-safe
 public class InvertedIndex {
     private static class Segment {
         final ReentrantLock lock = new ReentrantLock();
-        final HashMap<String, ArrayList<Posting>> map = new HashMap<>();
+        final TermTable table = new TermTable();
     }
     private final Segment[] segments;
 
@@ -31,37 +31,34 @@ public class InvertedIndex {
         Segment segment = segmentFor(term);
         segment.lock.lock();
         try {
-            ArrayList<Posting> list = segment.map.get(term);
-            if (list == null) {
-                list = new ArrayList<>();
-                segment.map.put(term, list);
-            }
-            list.add(new Posting(docId, frequency)); // one posting per term per document (caller passes already counted freq)
+            segment.table.getOrCreate(term).add(docId, frequency); // one posting per term per document (caller passes already counted freq)
         } finally {
             segment.lock.unlock();
         }
     }
 
-    public List<Posting> get(String term) {
+    // copy, so the search can use it without the lock
+    public Posting[] get(String term) {
         Segment segment = segmentFor(term);
         segment.lock.lock();
         try {
-            ArrayList<Posting> list = segment.map.get(term);
+            PostingList list = segment.table.get(term);
             if (list == null) {
-                return new ArrayList<>();
+                return new Posting[0];
             }
-            return new ArrayList<>(list);
+            return list.toArray();
         } finally {
             segment.lock.unlock();
         }
     }
 
+    // number of distinct terms
     public int size() {
         int total = 0;
         for (Segment segment : segments) {
             segment.lock.lock();
             try {
-                total += segment.map.size();
+                total += segment.table.size();
             } finally {
                 segment.lock.unlock();
             }
