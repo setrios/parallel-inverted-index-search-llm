@@ -222,10 +222,10 @@ python scripts/ranking_experiment.py > docs/research/ranking_experiment.txt   # 
 
 Results on Intel i5-10600KF with 16GB RAM 3200MHz:
 
-- index build: 62.5s on 1 thread, 13.2s on 12 threads (4.7 times faster). 16 threads is slower again
-- search without the LLM: up to about 190 requests per second
+- index build: 64.7s on 1 thread, 11.6s on 12 threads (5.6 times faster). 16 threads is slower again
+- search without the LLM: up to about 170 requests per second
 - search with the LLM: about 1.2 requests per second, as Ollama answers one request at a time (and was tested on CPU)
-- index in memory: about 0.85 GB
+- index in memory: about 0.55 GB
 - ranking on 10 queries with known books: BM25 finds 9 of them in the top 10, TF-IDF only 6.
   Without the LLM words BM25 finds all 10, so the expansion does not help when you look for a certain book
 
