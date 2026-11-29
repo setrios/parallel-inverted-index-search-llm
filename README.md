@@ -234,7 +234,7 @@ Results on Intel i5-10600KF with 16GB RAM 3200MHz:
 ```
 server/            Spring Boot server
   concurrent/      ThreadPool
-  index/           InvertedIndex, DocumentStore, Tokenizer, IndexingService
+  index/           InvertedIndex (own hash table TermTable + PostingList), DocumentStore, Tokenizer, IndexingService
   search/          SearchService, Ranker (BM25), SnippetBuilder
   ollama/          OllamaClient, QueryExpander
   api/             REST controllers, WebSocket handler
