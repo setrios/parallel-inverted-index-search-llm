@@ -52,6 +52,20 @@ public class InvertedIndexTest {
     }
 
     @Test
+    public void manyTermsInOneSegment() {
+        // one segment, so its hash table has to grow many times
+        InvertedIndex single = new InvertedIndex(1);
+        for (int i = 0; i < 10000; i++) {
+            single.addPosting("word" + i, i, i + 1);
+        }
+
+        assertEquals(10000, single.size());
+        for (int i = 0; i < 10000; i++) {
+            assertArrayEquals(new Posting[] {new Posting(i, i + 1)}, single.get("word" + i));
+        }
+    }
+
+    @Test
     @Timeout(10)
     public void parallelWritesLoseNothing() throws InterruptedException {
         final int docs = 1000;
