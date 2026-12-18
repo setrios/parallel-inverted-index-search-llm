@@ -4,7 +4,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 // index of [term: postings]
 // split into segments, each has own lock and own hash table
-// thread-safe
+// addPosting is thread-safe. get and size are used only after all writes are done
 public class InvertedIndex {
     private static class Segment {
         final ReentrantLock lock = new ReentrantLock();
@@ -37,31 +37,21 @@ public class InvertedIndex {
         }
     }
 
-    // copy, so the search can use it without the lock
+    // no lock: reads are done only on already built index, so no writers active while readers come
     public Posting[] get(String term) {
         Segment segment = segmentFor(term);
-        segment.lock.lock();
-        try {
-            PostingList list = segment.table.get(term);
-            if (list == null) {
-                return new Posting[0];
-            }
-            return list.toArray();
-        } finally {
-            segment.lock.unlock();
+        PostingList list = segment.table.get(term);
+        if (list == null) {
+            return new Posting[0];
         }
+        return list.toArray();  // copy, so the caller can't change the index
     }
 
-    // number of distinct terms
+    // no lock: size is evaluated only on already built index
     public int size() {
         int total = 0;
         for (Segment segment : segments) {
-            segment.lock.lock();
-            try {
-                total += segment.table.size();
-            } finally {
-                segment.lock.unlock();
-            }
+            total += segment.table.size();
         }
         return total;
     }
